@@ -1,0 +1,26 @@
+@{
+    ViewData["Title"] = "No account";
+}
+
+<div class="u-page-head">
+    <div>
+        <div class="u-eyebrow">Session</div>
+        <h1>No platform account</h1>
+        <p>Keycloak recognized you, but there is no account on the course platform for you.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <p>
+            Your university identity is valid, but the platform has no account matching your student ID or username,
+            so you are not signed in here. Accounts on the platform are created by its administrators; ask them if you
+            think you should have one.
+        </p>
+        <p class="mb-3">
+            You are still signed in to the university's Keycloak. On a shared computer, sign out there as well.
+        </p>
+        <a class="btn btn-outline-secondary" href="@ViewData["KeycloakLogout"]">Sign out of Keycloak</a>
+        <a class="btn btn-link" asp-controller="Home" asp-action="Index">Back to the home page</a>
+    </div>
+</div>

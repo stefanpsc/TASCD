@@ -83,8 +83,8 @@
                     else
                     {
                         <div class="d-flex gap-2">
-                            <a class="btn btn-outline-primary" asp-controller="Account" asp-action="Register">Register</a>
-                            <a class="btn btn-primary" asp-controller="Account" asp-action="Login">Log in</a>
+                            <a class="btn btn-primary" asp-controller="Account" asp-action="Login"
+                               asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">Log in</a>
                         </div>
                     }
                 </div>
@@ -98,7 +98,7 @@
     </main>
     <footer class="u-footer">
         <div class="container">
-            <span>Cursuri · demo application of the identity course · local accounts</span>
+            <span>Cursuri · demo application of the identity course · university accounts (Keycloak)</span>
             <a asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>

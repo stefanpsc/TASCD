@@ -1,63 +1,21 @@
-using Cursuri.Models;
-using Cursuri.Services;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cursuri.Controllers;
 
-public class AccountController(IPlatformRegistry platform) : Controller
+public class AccountController(IConfiguration configuration) : Controller
 {
+    // Nu mai există formular: "Log in" trimite browserul la Keycloak, care cere parola (și, eventual, codul OTP).
     [HttpGet]
     public IActionResult Login(string? returnUrl)
     {
-        return View(new LoginViewModel { ReturnUrl = returnUrl });
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(LoginViewModel model)
-    {
-        if (!ModelState.IsValid)
-            return View(model);
-
-        var account = platform.FindByUsername(model.Username);
-        if (account is null || !platform.VerifyPassword(account, model.Password))
-        {
-            ModelState.AddModelError("", "The username or the password is not correct.");
-            return View(model);
-        }
-
-        await HttpContext.SignInAsync(UserPrincipal.Create(account));
-        if (Url.IsLocalUrl(model.ReturnUrl))
-            return Redirect(model.ReturnUrl);
-        return RedirectToAction("Index", "Home");
-    }
-
-    [HttpGet]
-    public IActionResult Register()
-    {
-        return View(new RegisterViewModel());
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(RegisterViewModel model)
-    {
-        if (!ModelState.IsValid)
-            return View(model);
-
-        var account = platform.Register(model.Username, model.FullName, model.Matricol, model.Password);
-        if (account is null)
-        {
-            ModelState.AddModelError(nameof(model.Username), platform.FindByUsername(model.Username) is null
-                ? "Registration is closed: the platform has too many accounts."
-                : "This username is already taken.");
-            return View(model);
-        }
-
-        await HttpContext.SignInAsync(UserPrincipal.Create(account));
-        return RedirectToAction(nameof(Me));
+        // Doar adrese locale: altfel ?returnUrl=https://site-strain ar face din platformă un open redirect.
+        var redirectUri = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Index", "Home");
+        return Challenge(new AuthenticationProperties { RedirectUri = redirectUri },
+            OpenIdConnectDefaults.AuthenticationScheme);
     }
 
     [Authorize]
@@ -71,11 +29,27 @@ public class AccountController(IPlatformRegistry platform) : Controller
         return View();
     }
 
+    // Aici ajunge cine s-a autentificat în Keycloak, dar nu are cont pe platformă (vezi OnTokenValidated).
+    public IActionResult NoAccount()
+    {
+        // Platforma nu a creat nicio sesiune, deci nu are id_token pentru logout. Trimitem browserul la endpoint-ul
+        // de logout al Keycloak cu client_id: Keycloak cere o confirmare, apoi revine pe platformă.
+        var authority = configuration["Keycloak:Authority"]!.TrimEnd('/');
+        var clientId = configuration["Keycloak:ClientId"];
+        // Singura adresă de revenire înregistrată la client; fără "state", handler-ul OIDC trimite apoi la "/".
+        var back = $"{Request.Scheme}://{Request.Host}/signout-callback-oidc";
+        ViewData["KeycloakLogout"] =
+            $"{authority}/protocol/openid-connect/logout?client_id={Uri.EscapeDataString(clientId!)}" +
+            $"&post_logout_redirect_uri={Uri.EscapeDataString(back)}";
+        return View();
+    }
+
+    // Iese din ambele: cookie-ul platformei și sesiunea Keycloak (RP-initiated logout, cu id_token_hint din cookie).
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Logout()
+    public IActionResult Logout()
     {
-        await HttpContext.SignOutAsync();
-        return RedirectToAction("Index", "Home");
+        return SignOut(new AuthenticationProperties { RedirectUri = Url.Action("Index", "Home") },
+            CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme);
     }
 }

@@ -23,9 +23,6 @@ public class InMemoryPlatformRegistry : IPlatformRegistry
     // simultană era sigură; de acum, orice acces la listă și la dicționar trece prin același zăvor.
     private readonly Lock gate = new();
 
-    // Un plafon, ca o instalare publică să nu poată fi umplută cu conturi la nesfârșit.
-    private const int MaxAccounts = 500;
-
     public InMemoryPlatformRegistry(IConfiguration configuration)
     {
         // Date de test: toate conturile pornesc cu aceeași parolă. Păstrăm doar rezultatul funcției hash.
@@ -51,6 +48,14 @@ public class InMemoryPlatformRegistry : IPlatformRegistry
             return accounts.FirstOrDefault(a => a.IdentifierIn(Contexts.Cursuri) == username);
     }
 
+    // Studenții sunt găsiți după matricol: identificatorul lor în contextul Secretariat, pe care îl poartă și
+    // token-ul Keycloak (claim-ul student_id).
+    public IdentityRecord? FindByMatricol(string matricol)
+    {
+        lock (gate)
+            return accounts.FirstOrDefault(a => a.IdentifierIn(Contexts.Secretariat) == matricol);
+    }
+
     public bool VerifyPassword(IdentityRecord account, string password)
     {
         var username = account.IdentifierIn(Contexts.Cursuri)!;
@@ -59,28 +64,6 @@ public class InMemoryPlatformRegistry : IPlatformRegistry
             passwordHashes.TryGetValue(username, out hash);
         return hash is not null
             && hasher.VerifyHashedPassword(account, hash, password) != PasswordVerificationResult.Failed;
-    }
-
-    public IdentityRecord? Register(string username, string fullName, string? matricol, string password)
-    {
-        var record = new IdentityRecord(Contexts.Cursuri);
-        record.Identifiers.Add(new Identifier(Contexts.Cursuri, username));
-        // Matricolul este declarat de utilizator: nimeni nu a verificat că este al lui.
-        if (!string.IsNullOrWhiteSpace(matricol))
-            record.Identifiers.Add(new Identifier(Contexts.Secretariat, matricol.Trim()));
-        // Numele îl afirmă utilizatorul; rolul îl decide platforma.
-        record.Attributes.Add(new IdentityAttribute("nume", fullName.Trim(), Contexts.SelfAsserted));
-        record.Attributes.Add(new IdentityAttribute("rol", "student", Contexts.Cursuri));
-        var hash = hasher.HashPassword(record, password);
-
-        lock (gate)
-        {
-            if (accounts.Count >= MaxAccounts || accounts.Any(a => a.IdentifierIn(Contexts.Cursuri) == username))
-                return null;
-            accounts.Add(record);
-            passwordHashes[username] = hash;
-            return record;
-        }
     }
 
     public bool SetRole(string username, string role)
