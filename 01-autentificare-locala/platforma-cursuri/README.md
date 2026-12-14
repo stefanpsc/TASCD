@@ -1,8 +1,8 @@
 # Platforma de cursuri (Cursuri)
 
-Platforma de cursuri online a universității de laborator, a treia aplicație alături de Secretariat și Biblioteca din [`../../02-identitate-federata-keycloak/`](../../02-identitate-federata-keycloak/). Este o aplicație ASP.NET Core MVC (.NET 10), cu datele ținute în memorie și cu autentificare locală: studenții, profesorii și administratorul intră cu un nume de utilizator și o parolă păstrate (ca hash) de aplicație, iar oricine își poate crea singur un cont. Aspectul vine din foaia de stil comună `universitate.css`, cu tema `app-cursuri`.
+Platforma de cursuri online a universității de laborator, a treia aplicație alături de Secretariat și Biblioteca din [`../../02-identitate-federata-keycloak/`](../../02-identitate-federata-keycloak/). Este o aplicație ASP.NET Core MVC (.NET 10), cu datele ținute în memorie. Pe branch-ul `keycloak` platforma nu mai are autentificare locală: este al treilea client OIDC (`cursuri`) al realm-ului `universitate` din Keycloak, care se ocupă de parole, de crearea conturilor și de roluri. Aspectul vine din foaia de stil comună `universitate.css`, cu tema `app-cursuri`.
 
-Este starea finală a exercițiilor 1-16 din cursul **Tehnologii pentru Asigurarea Securității și Confidențialității Datelor**: fiecare exercițiu corespunde unui pas (un commit), de la proiectul gol până la administrarea utilizatorilor.
+Branch-ul `main` rămâne starea finală a exercițiilor 1-16 din cursul **Tehnologii pentru Asigurarea Securității și Confidențialității Datelor**; branch-ul `keycloak` este exercițiul „Platforma de cursuri trece la Keycloak".
 
 | Exercițiile | Ce adaugă |
 |---|---|
@@ -10,33 +10,42 @@ Este starea finală a exercițiilor 1-16 din cursul **Tehnologii pentru Asigurar
 | 4-5 | catalogul cursurilor (`/Courses`) și serviciul `ICourseCatalog` |
 | 6-9 | modelul identității, registrul platformei (`/People`), registrul simulat al secretariatului (`/Secretariat`), aceeași persoană în două contexte |
 | 10 | căutarea după numele de utilizator (identificarea) |
-| 11-14 | formularul de autentificare, parola verificată cu `PasswordHasher`, cookie-ul de autentificare, pagina „Who am I" (`/Account/Me`), sign-out-ul și paginile care cer autentificare |
-| 15 | înregistrarea (`/Account/Register`): conturi create de utilizatori, cu numele și matricolul declarate de ei (issuer `Self-asserted`) |
-| 16 | rolurile `student`, `profesor`, `administrator` și pagina „Users" (`/Admin/Users`, doar pentru administratori): schimbarea rolului, resetarea parolei, ștergerea contului și verificarea cu registrul secretariatului |
+| 11-14 | formularul de autentificare cu parolă (păstrată ca hash), cookie-ul de autentificare, pagina „Who am I" (`/Account/Me`), sign-out-ul și paginile care cer autentificare |
+| 15 | înregistrarea: conturi create de utilizatori, cu numele și matricolul declarate de ei |
+| 16 | rolurile `student`, `profesor`, `administrator` și pagina „Users" (`/Admin/Users`, doar pentru administratori) |
+| Keycloak | autentificarea prin Keycloak (OIDC, authorization code + PKCE); fără Register, fără parole, pagina „Users" doar pentru citire |
 
 ## Pornire
 
-Cerințe: SDK-ul .NET 10 și certificatul de dezvoltare HTTPS (`dotnet dev-certs https --trust`). Din acest folder:
+Cerințe: SDK-ul .NET 10, certificatul de dezvoltare HTTPS (`dotnet dev-certs https --trust`) și Keycloak pornit din `02-identitate-federata-keycloak/deploy` (`docker compose up -d`), cu clientul `cursuri` configurat (vezi [`KEYCLOAK.md`](KEYCLOAK.md)).
+
+Secretul clientului nu stă în niciun fișier din repository, ci în user-secrets. Din folderul `Cursuri`:
+
+```bash
+dotnet user-secrets set "Keycloak:ClientSecret" "<secretul din tab-ul Credentials al clientului cursuri>"
+```
+
+Apoi, din acest folder:
 
 ```bash
 dotnet run --project Cursuri --launch-profile https
 ```
 
-Aplicația ascultă pe https://localhost:7101 (și pe http://localhost:5101, redirecționat spre HTTPS). Pentru lucru, `dotnet watch --project Cursuri` o repornește la fiecare fișier salvat.
+Aplicația ascultă pe https://localhost:7101 (și pe http://localhost:5101, redirecționat spre HTTPS).
 
-## Conturile de test
+## Conturile
 
-Conturile create la pornire au parola `Parola.2026`; aplicația îi calculează hash-ul la pornire. Excepție face administratorul, `ioana.marin`: parola lui vine din configurare, din cheia `Platform:AdminPassword` (de exemplu, variabila de mediu `Platform__AdminPassword`), și este `Parola.2026` doar dacă cheia lipsește. Pe un server public, cheia trebuie setată, ca administratorul să nu aibă parola publicată în curs.
+Utilizatorii, parolele și rolurile sunt în Keycloak. Platforma păstrează doar conturile ei, fără parole și fără roluri, și le potrivește la autentificare: studenții după matricol (claim-ul `student_id`), personalul după numele de utilizator (`preferred_username`).
 
-| Utilizator | Nume | Rol | Matricol |
-|---|---|---|---|
-| `ana.popescu` | Ana Popescu | student | `S2026001` |
-| `mihai.dumitrescu` | Mihai Dumitrescu | student | `S2026002` |
-| `elena.dumitru` | Elena Dumitru | student | `S2024017` (înmatricularea a expirat) |
-| `andreea.vasile` | Andreea Vasile | profesor | - |
-| `victor.neagu` | Victor Neagu | profesor | - |
-| `ioana.marin` | Ioana Marin | administrator | - |
+| Cont pe platformă | Nume | Matricol | Utilizator Keycloak | Rol (client `cursuri`) |
+|---|---|---|---|---|
+| `ana.popescu` | Ana Popescu | `S2026001` | `s2026001` | `student` (grupul `studenti`) |
+| `mihai.dumitrescu` | Mihai Dumitrescu | `S2026002` | - | - |
+| `elena.dumitru` | Elena Dumitru | `S2024017` | - (nu există în Keycloak) | - |
+| `andreea.vasile` | Andreea Vasile | - | `andreea.vasile` | `profesor` (grupul `profesori`) |
+| `victor.neagu` | Victor Neagu | - | - | - |
+| `ioana.marin` | Ioana Marin | - | `ioana.marin` | `administrator` |
 
-Pe lângă acestea, oricine își poate crea un cont din „Register", cu o parolă de cel puțin 15 caractere; contul primește rolul `student`. Conturile înregistrate trăiesc în memorie și dispar la repornirea aplicației, iar registrul acceptă cel mult 500 de conturi.
+Cine există în Keycloak, dar nu are cont pe platformă (de exemplu Ioana Stan, `S2026003`), ajunge pe pagina „No platform account" și nu primește sesiune.
 
-Secretariatul este simulat în aceeași aplicație (`InMemorySecretariatRegistry`); toate datele, inclusiv CNP-urile, sunt inventate. Paginile Courses, People și Secretariat cer doar un utilizator autentificat, oricare ar fi rolul lui: Ana, studentă, vede și ea registrul secretariatului, intenționat, ca punct de plecare pentru discuția despre autorizare din curs. Singura pagină protejată pe rol este „Users", cu `[Authorize(Roles = "administrator")]`.
+Secretariatul este simulat în aceeași aplicație (`InMemorySecretariatRegistry`); toate datele, inclusiv CNP-urile, sunt inventate. Paginile Courses, People și Secretariat cer doar un utilizator autentificat, oricare ar fi rolul lui. Singura pagină protejată pe rol este „Users", cu `[Authorize(Roles = "administrator")]`, unde rolul vine acum din token-ul Keycloak.
