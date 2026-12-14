@@ -40,7 +40,7 @@ Utilizatorii, parolele și rolurile sunt în Keycloak. Platforma păstrează doa
 | Cont pe platformă | Nume | Matricol | Utilizator Keycloak | Rol (client `cursuri`) |
 |---|---|---|---|---|
 | `ana.popescu` | Ana Popescu | `S2026001` | `s2026001` | `student` (grupul `studenti`) |
-| `mihai.dumitrescu` | Mihai Dumitrescu | `S2026002` | - | - |
+| `mihai.dumitrescu` | Mihai Dumitrescu | `S2026002` | `s2026002` (din importul CSV al Secretariatului) | `student` (grupul `studenti`) |
 | `elena.dumitru` | Elena Dumitru | `S2024017` | - (nu există în Keycloak) | - |
 | `andreea.vasile` | Andreea Vasile | - | `andreea.vasile` | `profesor` (grupul `profesori`) |
 | `victor.neagu` | Victor Neagu | - | - | - |
